@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Vivarent — Weekly Performance Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #f5f4f0;
+  --surface: #ffffff;
+  --surface2: #f0ede8;
+  --border: rgba(0,0,0,0.08);
+  --text: #1a1a18;
+  --muted: #7a7870;
+  --accent: #d4422a;
+  --accent2: #2a6dd4;
+  --accent3: #1a9e5c;
+  --accent4: #d4922a;
+  --font: 'Space Grotesk', sans-serif;
+  --mono: 'JetBrains Mono', monospace;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:14px;min-height:100vh;}
+
+/* HEADER */
+header{
+  background:var(--text);
+  color:#fff;
+  padding:28px 40px 24px;
+  display:flex;
+  justify-content:space-between;
+  align-items:flex-end;
+}
+.logo{font-size:22px;font-weight:700;letter-spacing:-.02em;}
+.logo span{color:var(--accent);}
+.header-right{text-align:right;}
+.week-badge{
+  font-family:var(--mono);font-size:11px;
+  background:rgba(255,255,255,0.1);
+  border:1px solid rgba(255,255,255,0.2);
+  padding:4px 12px;border-radius:20px;
+  display:inline-block;margin-bottom:6px;color:rgba(255,255,255,0.7);
+}
+.header-sub{font-size:11px;color:rgba(255,255,255,0.4);font-family:var(--mono);}
+
+/* NAV TABS */
+.nav-tabs{
+  background:var(--surface);
+  border-bottom:1px solid var(--border);
+  padding:0 40px;
+  display:flex;gap:0;
+}
+.tab-btn{
+  font-family:var(--font);font-size:13px;font-weight:500;
+  padding:14px 20px;
+  border:none;background:transparent;
+  color:var(--muted);cursor:pointer;
+  border-bottom:2px solid transparent;
+  transition:all .15s;
+}
+.tab-btn:hover{color:var(--text);}
+.tab-btn.active{color:var(--accent);border-bottom-color:var(--accent);}
+
+/* MAIN */
+.main{padding:28px 40px;}
+
+/* SECTION */
+.section{display:none;}
+.section.active{display:block;}
+
+/* KPI STRIP */
+.kpi-strip{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:24px;}
+.kpi-strip-5{grid-template-columns:repeat(5,1fr);}
+.kpi{
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-radius:10px;
+  padding:18px 20px;
+  position:relative;overflow:hidden;
+}
+.kpi-accent-bar{position:absolute;top:0;left:0;right:0;height:3px;border-radius:10px 10px 0 0;}
+.kpi-label{font-size:11px;font-weight:500;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px;}
+.kpi-value{font-size:26px;font-weight:700;letter-spacing:-.03em;line-height:1;color:var(--text);}
+.kpi-sub{font-size:11px;color:var(--muted);margin-top:6px;font-family:var(--mono);}
+.kpi-sub.good{color:var(--accent3);}
+.kpi-sub.warn{color:var(--accent);}
+
+/* GRID LAYOUTS */
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px;}
+.grid-3{display:grid;grid-template-columns:2fr 1fr;gap:16px;margin-bottom:16px;}
+.grid-3-1{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;margin-bottom:16px;}
+.grid-wide{display:grid;grid-template-columns:3fr 2fr;gap:16px;margin-bottom:16px;}
+
+/* CARD */
+.card{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:10px;padding:20px;
+}
+.card-title{font-size:13px;font-weight:600;color:var(--text);margin-bottom:4px;}
+.card-sub{font-size:11px;color:var(--muted);font-family:var(--mono);margin-bottom:16px;}
+
+/* CHART WRAP */
+.chart-wrap{position:relative;}
+
+/* BAR LIST */
+.bar-list{display:flex;flex-direction:column;gap:8px;}
+.bar-item{display:flex;align-items:center;gap:10px;}
+.bar-name{font-size:12px;color:var(--text);width:140px;flex-shrink:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:var(--mono);}
+.bar-track{flex:1;height:6px;background:var(--surface2);border-radius:3px;overflow:hidden;}
+.bar-fill{height:100%;border-radius:3px;}
+.bar-val{font-size:11px;color:var(--muted);width:65px;text-align:right;font-family:var(--mono);flex-shrink:0;}
+
+/* TABLE */
+.tbl-wrap{overflow-x:auto;}
+table{width:100%;border-collapse:collapse;font-size:12px;}
+th{text-align:left;padding:8px 12px;font-weight:500;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.05em;border-bottom:1px solid var(--border);}
+td{padding:8px 12px;border-bottom:1px solid var(--border);color:var(--text);font-family:var(--mono);}
+tr:last-child td{border-bottom:none;}
+tr:hover td{background:var(--surface2);}
+.badge{display:inline-block;font-size:10px;padding:2px 8px;border-radius:20px;font-weight:500;font-family:var(--font);}
+.badge-green{background:#e6f7ef;color:#1a7a46;}
+.badge-red{background:#fde8e5;color:#a3230f;}
+.badge-blue{background:#e5eef8;color:#1a4a8c;}
+.badge-yellow{background:#fef4e5;color:#8c5a1a;}
+
+/* FLEET STATUS STRIP */
+.fleet-strip{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:16px;}
+.fleet-pill{
+  background:var(--surface2);border-radius:8px;padding:14px 16px;
+  display:flex;flex-direction:column;gap:4px;
+}
+.fleet-pill-val{font-size:22px;font-weight:700;}
+.fleet-pill-label{font-size:11px;color:var(--muted);}
+
+/* INSIGHT CARDS */
+.insight-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px;}
+.insight-card{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:10px;padding:16px;
+  border-left:3px solid;
+}
+.insight-card.red{border-left-color:var(--accent);}
+.insight-card.green{border-left-color:var(--accent3);}
+.insight-card.blue{border-left-color:var(--accent2);}
+.insight-card.yellow{border-left-color:var(--accent4);}
+.insight-title{font-size:12px;font-weight:600;margin-bottom:6px;}
+.insight-body{font-size:12px;color:var(--muted);line-height:1.5;}
+
+/* SCROLLBAR */
+::-webkit-scrollbar{width:5px;height:5px;}
+::-webkit-scrollbar-track{background:var(--bg);}
+::-webkit-scrollbar-thumb{background:#ccc;border-radius:3px;}
+
+footer{padding:20px 40px;border-top:1px solid var(--border);font-family:var(--mono);font-size:11px;color:var(--muted);display:flex;justify-content:space-between;}
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <div class="logo">Viva<span>rent</span></div>
+    <div style="font-size:12px;color:rgba(255,255,255,0.5);margin-top:4px;">Weekly Performance Report</div>
+  </div>
+  <div class="header-right">
+    <div class="week-badge">13 – 19 Aprile 2026</div>
+    <div class="header-sub">Settimana analizzata · 271 prenotazioni concluse</div>
+  </div>
+</header>
+
+<div class="nav-tabs">
+  <button class="tab-btn active" onclick="showSection('overview')">Overview</button>
+  <button class="tab-btn" onclick="showSection('revenue')">Revenue & Ancillaries</button>
+  <button class="tab-btn" onclick="showSection('fleet')">Flotta</button>
+  <button class="tab-btn" onclick="showSection('incidents')">Incidenti & Manutenzione</button>
+</div>
+
+<div class="main">
+
+<!-- ========== OVERVIEW ========== -->
+<div class="section active" id="section-overview">
+  <div class="kpi-strip kpi-strip-5">
+    <div class="kpi"><div class="kpi-accent-bar" style="background:var(--accent3)"></div><div class="kpi-label">Revenue</div><div class="kpi-value">€54.747</div><div class="kpi-sub">271 prenotazioni</div></div>
+    <div class="kpi"><div class="kpi-accent-bar" style="background:var(--accent2)"></div><div class="kpi-label">Ancillaries</div><div class="kpi-value">€11.684</div><div class="kpi-sub good">21.3% su revenue</div></div>
+    <div class="kpi"><div class="kpi-accent-bar" style="background:var(--accent4)"></div><div class="kpi-label">Tasso Occupazione</div><div class="kpi-value">47.9%</div><div class="kpi-sub">943 giorni noleggio</div></div>
+    <div class="kpi"><div class="kpi-accent-bar" style="background:var(--accent)"></div><div class="kpi-label">Valore Incidenti</div><div class="kpi-value">€2.940</div><div class="kpi-sub warn">5 incidenti gestiti</div></div>
+    <div class="kpi"><div class="kpi-accent-bar" style="background:#888)"></div><div class="kpi-label">Durata Media</div><div class="kpi-value">3.5 gg</div><div class="kpi-sub">170 auto noleggiate</div></div>
+  </div>
+
+  <div class="grid-3">
+    <div class="card">
+      <div class="card-title">Revenue giornaliera</div>
+      <div class="card-sub">€ per giorno di consegna · settimana focalizzata sul 13–18 apr</div>
+      <div class="chart-wrap" style="height:220px"><canvas id="revDayChart"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Distribuzione flotta</div>
+      <div class="card-sub">Stato attuale · 308 veicoli attivi</div>
+      <div class="chart-wrap" style="height:160px"><canvas id="fleetStatusChart"></canvas></div>
+      <div id="fleet-legend" style="margin-top:12px;"></div>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-title">Revenue per filiale</div>
+      <div class="card-sub">Settimana 13–19 apr · €</div>
+      <div class="bar-list" id="branch-bars"></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Ancillaries per filiale</div>
+      <div class="card-sub">Rapporto Anc/Rev %</div>
+      <div class="bar-list" id="anc-branch-bars"></div>
+    </div>
+  </div>
+
+  <div class="insight-grid">
+    <div class="insight-card green"><div class="insight-title">Cassino è il motore principale</div><div class="insight-body">€18.549 di revenue (33.9% del totale) con 119 prenotazioni. La filiale principale guida sia volume che fatturato.</div></div>
+    <div class="insight-card blue"><div class="insight-title">Ancillaries ratio 21.3% — margine di crescita</div><div class="insight-body">Napoli Stazione (27.5%) e Napoli Capodichino (26.0%) performano meglio della media. Cassino (15.9%) ha il ratio più basso: opportunità di upselling.</div></div>
+    <div class="insight-card yellow"><div class="insight-title">Occupazione 47.9% — da ottimizzare</div><div class="insight-body">Su 281 auto disponibili per 7 giorni (1.967 gg-fleet), sono stati usati 943 giorni-noleggio. C'è potenziale con una migliore gestione della disponibilità.</div></div>
+    <div class="insight-card red"><div class="insight-title">Incidenti: €2.940 recuperati, costo €23</div><div class="insight-body">5 incidenti chiusi, tutti "Completed". La differenza tra total price (€2.940) e total cost (€23) indica un ottimo recupero sul cliente.</div></div>
+  </div>
+</div>
+
+<!-- ========== REVENUE ========== -->
+<div class="section" id="section-revenue">
+  <div class="kpi-strip">
+    <div class="kpi"><div class="kpi-accent-bar" style="background:var(--accent3)"></div><div class="kpi-label">Revenue Totale</div><div class="kpi-value">€54.747</div><div class="kpi-sub">Colonna Precio</div></div>
+    <div class="kpi"><div class="kpi-accent-bar" style="background:var(--accent2)"></div><div class="kpi-label">Ancillaries €</div><div class="kpi-value">€11.684</div><div class="kpi-sub">Adic. + Seguros</div></div>
+    <div class="kpi"><div class="kpi-accent-bar" style="background:var(--accent4)"></div><div class="kpi-label">Anc/Rev Ratio</div><div class="kpi-value">21.3%</div><div class="kpi-sub good">target: >25%</div></div>
+    <div class="kpi"><div class="kpi-accent-bar" style="background:#888"></div><div class="kpi-label">Ancillaries Count</div><div class="kpi-value">11.683</div><div class="kpi-sub">unità vendute</div></div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-title">Composizione Ancillaries</div>
+      <div class="card-sub">Adicionales vs Seguros vs Otros</div>
+      <div class="chart-wrap" style="height:200px"><canvas id="ancDonut"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Revenue per Booking Brand</div>
+      <div class="card-sub">Vivarent vs Street Rent a Car</div>
+      <div class="chart-wrap" style="height:200px"><canvas id="brandChart"></canvas></div>
+    </div>
+  </div>
+
+  <div class="grid-3">
+    <div class="card">
+      <div class="card-title">Revenue per categoria veicolo</div>
+      <div class="card-sub">Top 10 categorie · €</div>
+      <div class="bar-list" id="cat-bars"></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Promozioni attive</div>
+      <div class="card-sub">Distribuzione reservas con promo</div>
+      <div class="chart-wrap" style="height:140px"><canvas id="promoChart"></canvas></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Dettaglio filiali — Revenue & Ancillaries</div>
+    <div class="card-sub">Ranking completo per filiale di consegna</div>
+    <div class="tbl-wrap">
+      <table id="branch-table"></table>
+    </div>
+  </div>
+</div>
+
+<!-- ========== FLEET ========== -->
+<div class="section" id="section-fleet">
+  <div class="fleet-strip">
+    <div class="fleet-pill"><div class="fleet-pill-val">308</div><div class="fleet-pill-label">Flotta totale attiva</div></div>
+    <div class="fleet-pill"><div class="fleet-pill-val" style="color:var(--accent3)">170</div><div class="fleet-pill-label">Auto noleggiate settimana</div></div>
+    <div class="fleet-pill"><div class="fleet-pill-val" style="color:var(--accent4)">27</div><div class="fleet-pill-label">In manutenzione</div></div>
+    <div class="fleet-pill"><div class="fleet-pill-val" style="color:var(--accent)">106</div><div class="fleet-pill-label">Libere</div></div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-title">Flotta per provider</div>
+      <div class="card-sub">Proprietà Vivarent dove il campo è vuoto</div>
+      <div class="chart-wrap" style="height:220px"><canvas id="providerChart"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Manutenzione per tipo</div>
+      <div class="card-sub">28 veicoli · quasi tutti "In Progress"</div>
+      <div class="chart-wrap" style="height:220px"><canvas id="maintChart"></canvas></div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom:16px;">
+    <div class="card-title">Top 20 auto per revenue settimana</div>
+    <div class="card-sub">Ordinato per fatturato generato · targa come primary key</div>
+    <div class="tbl-wrap">
+      <table id="top-cars-table"></table>
+    </div>
+  </div>
+</div>
+
+<!-- ========== INCIDENTS ========== -->
+<div class="section" id="section-incidents">
+  <div class="kpi-strip">
+    <div class="kpi"><div class="kpi-accent-bar" style="background:var(--accent)"></div><div class="kpi-label">Valore Addebitato</div><div class="kpi-value">€2.940</div><div class="kpi-sub warn">Total Price</div></div>
+    <div class="kpi"><div class="kpi-accent-bar" style="background:var(--accent4)"></div><div class="kpi-label">Costo Sostenuto</div><div class="kpi-value">€23</div><div class="kpi-sub">Total Cost</div></div>
+    <div class="kpi"><div class="kpi-accent-bar" style="background:var(--accent3)"></div><div class="kpi-label">Margine Recupero</div><div class="kpi-value">€2.917</div><div class="kpi-sub good">99.2% recovery</div></div>
+    <div class="kpi"><div class="kpi-accent-bar" style="background:#888"></div><div class="kpi-label">N° Incidenti</div><div class="kpi-value">5</div><div class="kpi-sub">tutti Completed</div></div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-title">Incidenti per tipo</div>
+      <div class="card-sub">Valore addebitato (Total Price) · €</div>
+      <div class="chart-wrap" style="height:200px"><canvas id="incTypeChart"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Dettaglio incidenti</div>
+      <div class="card-sub">Settimana 13–19 apr · primary key: targa</div>
+      <div class="tbl-wrap">
+        <table id="inc-table"></table>
+      </div>
+    </div>
+  </div>
+
+  <div class="insight-grid">
+    <div class="insight-card green"><div class="insight-title">Recovery rate eccellente: 99.2%</div><div class="insight-body">Solo €23 di costi interni su €2.940 addebitati ai clienti. Il processo di gestione sinistri funziona bene.</div></div>
+    <div class="insight-card yellow"><div class="insight-title">Carrozzeria è il tipo dominante</div><div class="insight-body">€2.080 su €2.940 totali (70.7%) sono da danni alla carrozzeria. Monitorare frequenza per fleet management preventivo.</div></div>
+    <div class="insight-card blue"><div class="insight-title">27 veicoli in manutenzione</div><div class="insight-body">9 in carrozzeria, 9 in buyback, 6 tagliandi straordinari. Una quota elevata (8.8%) della flotta è ferma.</div></div>
+    <div class="insight-card red"><div class="insight-title">Flotta bloccata: impatto su occupazione</div><div class="insight-body">I 27 veicoli in manutenzione riducono la flotta disponibile da 308 a 281 unità, pesando sul tasso di occupazione.</div></div>
+  </div>
+</div>
+
+</div><!-- /main -->
+
+<footer>
+  <span>Dati: Vivarent · settimana 13–19 aprile 2026</span>
+  <span>Elaborato con Claude · Anthropic</span>
+</footer>
+
+<script>
+const D = {"kpis": {"revenue": 54747.45, "ancillaries": 11683.71, "anc_rev_ratio": 21.3, "anc_count": 11683, "incident_value": 2940.0, "total_reservations": 271, "fleet_total": 308, "fleet_available": 281, "fleet_maintenance": 27, "rental_days": 943, "occupancy_rate": 47.9, "unique_cars_rented": 170, "avg_duration": 3.48}, "revenue_by_day": {"2026-03-14": 1097.76, "2026-03-16": 1267.39, "2026-03-17": 900.16, "2026-03-19": 402.6, "2026-03-23": 556.14, "2026-03-30": 566.47, "2026-04-01": 608.22, "2026-04-02": 1967.76, "2026-04-04": 2473.03, "2026-04-05": 1202.76, "2026-04-06": 1505.98, "2026-04-07": 2640.9, "2026-04-08": 3292.65, "2026-04-09": 4843.11, "2026-04-10": 4549.43, "2026-04-11": 5712.15, "2026-04-12": 1367.72, "2026-04-13": 4941.37, "2026-04-14": 4861.01, "2026-04-15": 3264.64, "2026-04-16": 2436.78, "2026-04-17": 3502.46, "2026-04-18": 786.96}, "revenue_by_branch": {"Cassino": 18549.36, "Roma Fiumicino": 6156.11, "Napoli Capodichino": 5956.2, "Brindisi": 4735.02, "Roma Termini": 4687.24, "Napoli Stazione": 4269.41, "Firenze": 3305.09, "Cassino NLT": 2990.32, "Valle di Comino": 1819.83, "Sorrento": 986.71, "Trapani Aeroporto": 875.41, "Trapani Porto": 416.75}, "branch_stats": [{"branch": "Brindisi", "revenue": 4735.02, "anc": 271.6, "seguros": 847.05, "bookings": 23, "rental_days": 94, "anc_total": 1118.65, "anc_rev": 23.6}, {"branch": "Cassino", "revenue": 18549.36, "anc": 294.1, "seguros": 2649.05, "bookings": 119, "rental_days": 233, "anc_total": 2943.15, "anc_rev": 15.9}, {"branch": "Cassino NLT", "revenue": 2990.32, "anc": 5.0, "seguros": 914.0, "bookings": 5, "rental_days": 142, "anc_total": 919.0, "anc_rev": 30.7}, {"branch": "Firenze", "revenue": 3305.09, "anc": 184.85, "seguros": 630.3, "bookings": 16, "rental_days": 43, "anc_total": 815.15, "anc_rev": 24.7}, {"branch": "Napoli Capodichino", "revenue": 5956.2, "anc": 160.85, "seguros": 1390.7, "bookings": 21, "rental_days": 145, "anc_total": 1551.55, "anc_rev": 26.0}, {"branch": "Napoli Stazione", "revenue": 4269.41, "anc": 75.0, "seguros": 1098.8, "bookings": 23, "rental_days": 66, "anc_total": 1173.8, "anc_rev": 27.5}, {"branch": "Roma Fiumicino", "revenue": 6156.11, "anc": 535.85, "seguros": 829.71, "bookings": 21, "rental_days": 91, "anc_total": 1365.56, "anc_rev": 22.2}, {"branch": "Roma Termini", "revenue": 4687.24, "anc": 172.0, "seguros": 877.8, "bookings": 18, "rental_days": 57, "anc_total": 1049.8, "anc_rev": 22.4}, {"branch": "Sorrento", "revenue": 986.71, "anc": 2.85, "seguros": 95.2, "bookings": 5, "rental_days": 15, "anc_total": 98.05, "anc_rev": 9.9}, {"branch": "Trapani Aeroporto", "revenue": 875.41, "anc": 61.0, "seguros": 260.0, "bookings": 3, "rental_days": 16, "anc_total": 321.0, "anc_rev": 36.7}, {"branch": "Trapani Porto", "revenue": 416.75, "anc": 1.0, "seguros": 56.0, "bookings": 7, "rental_days": 13, "anc_total": 57.0, "anc_rev": 13.7}, {"branch": "Valle di Comino", "revenue": 1819.83, "anc": 10.0, "seguros": 261.0, "bookings": 10, "rental_days": 28, "anc_total": 271.0, "anc_rev": 14.9}], "category_stats": [{"category": "Small (group B)", "revenue": 13192.65, "bookings": 75, "rental_days": 338}, {"category": "Economy Automatic (group C1)", "revenue": 7385.68, "bookings": 39, "rental_days": 161}, {"category": "Furgone L3H2 (group K3)", "revenue": 6004.81, "bookings": 33, "rental_days": 61}, {"category": "Suv Automatic (group J1)", "revenue": 5291.91, "bookings": 22, "rental_days": 90}, {"category": "Large (group D)", "revenue": 4976.6, "bookings": 27, "rental_days": 82}, {"category": "Large Automatic (group D1)", "revenue": 4833.2, "bookings": 19, "rental_days": 96}, {"category": "Van 8 Seats Automatic (group M2)", "revenue": 4688.48, "bookings": 7, "rental_days": 29}, {"category": "Van 9 Seats (group M)", "revenue": 2064.08, "bookings": 9, "rental_days": 14}, {"category": "Premium (group P)", "revenue": 1737.18, "bookings": 7, "rental_days": 12}, {"category": "Station Wagon Automatic (group S1)", "revenue": 1439.44, "bookings": 4, "rental_days": 24}, {"category": "Furgone Mini (gruppo K)", "revenue": 983.22, "bookings": 13, "rental_days": 11}, {"category": "Economy (group C)", "revenue": 607.85, "bookings": 4, "rental_days": 17}, {"category": "Furgone L1H1 (group K1)", "revenue": 300.0, "bookings": 1, "rental_days": 1}, {"category": "Furgone Cassonato Sponda Idraulica (group K4)", "revenue": 299.99, "bookings": 3, "rental_days": 2}, {"category": "Station Wagon Manual (group S)", "revenue": 271.96, "bookings": 3, "rental_days": 3}, {"category": "Furgone L2H2 (group K2)", "revenue": 250.0, "bookings": 3, "rental_days": 1}, {"category": "Van 9 Seats Automatic (group M1)", "revenue": 249.49, "bookings": 1, "rental_days": 0}, {"category": "Van 6 Seats Automatic (group M4)", "revenue": 170.91, "bookings": 1, "rental_days": 1}], "brand_stats": [{"brand": "Street Rent a Car", "revenue": 6960.17, "bookings": 38, "anc_adic": 284.0, "anc_seg": 1139.3, "anc_total": 1423.3}, {"brand": "Vivarent", "revenue": 44870.66, "bookings": 219, "anc_adic": 1199.1, "anc_seg": 8336.51, "anc_total": 9535.61}], "fleet_by_provider": {"Davide Papa - Eco Liri": 42, "Enilive": 139, "Vivarent": 127}, "fleet_by_status": {"Delivered": 173, "Free": 106, "In Service": 25, "In Transfer": 4}, "ancillaries_breakdown": {"Adicionales": 1774.1, "Seguros": 9909.61, "Otros": 328.12}, "incidents": [{"id": 240, "car": "GX159CM", "type": "Carrozzeria", "status": "Completed", "total_cost": 20.0, "total_price": 20.0}, {"id": 241, "car": "HA546FT", "type": "Vetri", "status": "Completed", "total_cost": 0.0, "total_price": 860.0}, {"id": 239, "car": "GW899FB", "type": "Carrozzeria", "status": "Completed", "total_cost": 0.0, "total_price": 390.0}, {"id": 243, "car": "HA495FT", "type": "Carrozzeria", "status": "Completed", "total_cost": 0.0, "total_price": 260.0}, {"id": 242, "car": "GY055FM", "type": "Carrozzeria", "status": "Completed", "total_cost": 3.0, "total_price": 1410.0}], "incidents_by_type": {"Carrozzeria": 2080.0, "Vetri": 860.0}, "maintenance_by_type": {"Carrozzeria": 9, "BuyBack": 9, "Tagliando Straordinario ": 6, "Tagliando Ordinario": 2, "Cristalli": 1}, "top_cars": [{"plate": "GX449FN", "revenue": 1317.6, "bookings": 1, "days": 10, "category": "Van 8 Seats Automatic (group M2)", "provider": "Vivarent", "branch": "Roma Termini  "}, {"plate": "GX452FN", "revenue": 1238.19, "bookings": 2, "days": 6, "category": "Van 8 Seats Automatic (group M2)", "provider": "Vivarent", "branch": "Roma Fiumicino "}, {"plate": "HA911JN", "revenue": 1097.76, "bookings": 1, "days": 30, "category": "Furgone L3H2 (group K3)", "provider": "Vivarent", "branch": "Cassino NLT"}, {"plate": "GT929VV", "revenue": 1005.09, "bookings": 3, "days": 9, "category": "Premium (group P)", "provider": "Davide Papa - Eco Liri", "branch": "Valle di Comino"}, {"plate": "HA897JN", "revenue": 947.83, "bookings": 5, "days": 7, "category": "Furgone L3H2 (group K3)", "provider": "Vivarent", "branch": "Cassino"}, {"plate": "HA778VY", "revenue": 828.82, "bookings": 2, "days": 16, "category": "Economy Automatic (group C1)", "provider": "Enilive", "branch": "Napoli Capodichino"}, {"plate": "HA376JJ", "revenue": 810.02, "bookings": 2, "days": 13, "category": "Economy Automatic (group C1)", "provider": "Enilive", "branch": "Napoli Capodichino"}, {"plate": "GP141FT", "revenue": 777.14, "bookings": 1, "days": 6, "category": "Van 8 Seats Automatic (group M2)", "provider": "Vivarent", "branch": "Roma Fiumicino "}, {"plate": "HA437FT", "revenue": 760.5, "bookings": 2, "days": 10, "category": "Small (group B)", "provider": "Enilive", "branch": "Brindisi"}, {"plate": "HA910JN", "revenue": 752.32, "bookings": 3, "days": 7, "category": "Furgone L3H2 (group K3)", "provider": "Vivarent", "branch": "Cassino"}, {"plate": "GT687VW", "revenue": 732.09, "bookings": 4, "days": 3, "category": "Premium (group P)", "provider": "Davide Papa - Eco Liri", "branch": "Cassino"}, {"plate": "GR982BD", "revenue": 713.34, "bookings": 2, "days": 4, "category": "Van 9 Seats (group M)", "provider": "Vivarent", "branch": "Cassino"}, {"plate": "GR823CT", "revenue": 706.84, "bookings": 4, "days": 5, "category": "Furgone L3H2 (group K3)", "provider": "Vivarent", "branch": "Cassino"}, {"plate": "HA449FT", "revenue": 697.1, "bookings": 1, "days": 10, "category": "Small (group B)", "provider": "Enilive", "branch": "Brindisi"}, {"plate": "GS099NB", "revenue": 687.96, "bookings": 1, "days": 10, "category": NaN, "provider": NaN, "branch": NaN}, {"plate": "GV069SS", "revenue": 679.94, "bookings": 2, "days": 9, "category": "Large (group D)", "provider": "Vivarent", "branch": "Cassino"}, {"plate": "GY834HY", "revenue": 677.59, "bookings": 1, "days": 28, "category": "Large Automatic (group D1)", "provider": "Vivarent", "branch": "Napoli Capodichino"}, {"plate": "HA269JJ", "revenue": 635.01, "bookings": 2, "days": 16, "category": "Economy Automatic (group C1)", "provider": "Enilive", "branch": "Napoli Stazione"}, {"plate": "GS410FA", "revenue": 608.22, "bookings": 1, "days": 11, "category": "Station Wagon Automatic (group S1)", "provider": "Davide Papa - Eco Liri", "branch": "Roma Fiumicino "}, {"plate": "HA896JN", "revenue": 604.58, "bookings": 5, "days": 2, "category": "Furgone L3H2 (group K3)", "provider": "Vivarent", "branch": "Cassino"}], "promotions": {"Half Day": 13, "New Care": 8, "PayOnline": 6}};
+
+const COLORS = ['#d4422a','#2a6dd4','#1a9e5c','#d4922a','#8a4ad4','#d44a8a','#4ad4b4','#d4c42a'];
+const GC = 'rgba(0,0,0,0.05)';
+const TC = '#7a7870';
+
+Chart.defaults.color = TC;
+Chart.defaults.borderColor = GC;
+Chart.defaults.font.family = "'Space Grotesk', sans-serif";
+Chart.defaults.font.size = 11;
+
+function euro(v){ return '€' + (+v).toLocaleString('it-IT',{minimumFractionDigits:0,maximumFractionDigits:0}); }
+function pct(v){ return (+v).toFixed(1)+'%'; }
+
+// ---- TABS ----
+function showSection(id){
+  document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('section-'+id).classList.add('active');
+  event.target.classList.add('active');
+}
+
+// ---- REVENUE BY DAY ----
+(function(){
+  const days = Object.keys(D.revenue_by_day);
+  const vals = days.map(d => D.revenue_by_day[d]);
+  // Highlight 13-18 apr
+  const bgs = days.map(d => d >= '2026-04-13' ? '#2a6dd4' : 'rgba(42,109,212,0.25)');
+  const labels = days.map(d => { const p = d.split('-'); return p[2]+'/'+p[1]; });
+  new Chart(document.getElementById('revDayChart'),{
+    type:'bar',
+    data:{ labels, datasets:[{ data:vals, backgroundColor:bgs, borderRadius:3, borderSkipped:false }]},
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>euro(ctx.raw)}}},
+      scales:{
+        x:{grid:{display:false},ticks:{maxTicksLimit:12}},
+        y:{grid:{color:GC},ticks:{callback:v=>'€'+Math.round(v/1000)+'K'}}
+      }
+    }
+  });
+})();
+
+// ---- FLEET STATUS DONUT ----
+(function(){
+  const st = D.fleet_by_status;
+  const keys = Object.keys(st);
+  const vals = keys.map(k=>st[k]);
+  const cs = ['#2a6dd4','#1a9e5c','#d4422a','#d4922a'];
+  new Chart(document.getElementById('fleetStatusChart'),{
+    type:'doughnut',
+    data:{labels:keys,datasets:[{data:vals,backgroundColor:cs,borderWidth:0,hoverOffset:3}]},
+    options:{responsive:true,maintainAspectRatio:false,cutout:'68%',plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>ctx.label+': '+ctx.raw}}}}
+  });
+  const leg = document.getElementById('fleet-legend');
+  keys.forEach((k,i)=>{
+    leg.innerHTML += `<div style="display:flex;align-items:center;gap:6px;margin-bottom:5px;">
+      <div style="width:8px;height:8px;border-radius:50%;background:${cs[i]};flex-shrink:0"></div>
+      <span style="font-size:11px;color:var(--text);">${k}</span>
+      <span style="font-size:11px;color:var(--muted);margin-left:auto;font-family:var(--mono)">${vals[i]}</span>
+    </div>`;
+  });
+})();
+
+// ---- BRANCH BARS ----
+(function(){
+  const branches = D.branch_stats.sort((a,b)=>b.revenue-a.revenue);
+  const maxR = branches[0].revenue;
+  const maxA = Math.max(...branches.map(b=>b.anc_rev));
+  const bc = document.getElementById('branch-bars');
+  const ac = document.getElementById('anc-branch-bars');
+  branches.forEach(b=>{
+    bc.innerHTML += `<div class="bar-item">
+      <div class="bar-name" title="${b.branch}">${b.branch}</div>
+      <div class="bar-track"><div class="bar-fill" style="width:${(b.revenue/maxR*100).toFixed(1)}%;background:#2a6dd4;"></div></div>
+      <div class="bar-val">${euro(b.revenue)}</div></div>`;
+    const ancPct = b.anc_rev;
+    const ancColor = ancPct >= 25 ? '#1a9e5c' : ancPct >= 20 ? '#d4922a' : '#d4422a';
+    ac.innerHTML += `<div class="bar-item">
+      <div class="bar-name" title="${b.branch}">${b.branch}</div>
+      <div class="bar-track"><div class="bar-fill" style="width:${(ancPct/maxA*100).toFixed(1)}%;background:${ancColor};"></div></div>
+      <div class="bar-val">${pct(ancPct)}</div></div>`;
+  });
+})();
+
+// ---- ANC DONUT ----
+(function(){
+  const ab = D.ancillaries_breakdown;
+  const keys = Object.keys(ab);
+  const vals = keys.map(k=>Math.abs(ab[k]));
+  new Chart(document.getElementById('ancDonut'),{
+    type:'doughnut',
+    data:{labels:['Seguros (assicurazioni)','Adicionales (extra)','Otros'],datasets:[{data:[ab['Seguros'],ab['Adicionales'],Math.abs(ab['Otros'])],backgroundColor:['#2a6dd4','#1a9e5c','#d4922a'],borderWidth:0,hoverOffset:4}]},
+    options:{responsive:true,maintainAspectRatio:false,cutout:'60%',
+      plugins:{legend:{display:true,position:'bottom',labels:{boxWidth:10,padding:10}},
+      tooltip:{callbacks:{label:ctx=>ctx.label+': '+euro(ctx.raw)}}}}
+  });
+})();
+
+// ---- BRAND CHART ----
+(function(){
+  const bs = D.brand_stats;
+  const labels = bs.map(b=>b.brand);
+  new Chart(document.getElementById('brandChart'),{
+    type:'bar',
+    data:{labels,datasets:[
+      {label:'Revenue',data:bs.map(b=>b.revenue),backgroundColor:'#2a6dd4',borderRadius:3,stack:'s'},
+      {label:'Ancillaries',data:bs.map(b=>b.anc_total),backgroundColor:'#1a9e5c',borderRadius:3,stack:'s'},
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:true,position:'bottom',labels:{boxWidth:10,padding:10}},tooltip:{callbacks:{label:ctx=>ctx.dataset.label+': '+euro(ctx.raw)}}},
+      scales:{x:{stacked:true,grid:{display:false}},y:{stacked:true,grid:{color:GC},ticks:{callback:v=>'€'+Math.round(v/1000)+'K'}}}
+    }
+  });
+})();
+
+// ---- CATEGORY BARS ----
+(function(){
+  const cats = D.category_stats.slice(0,10);
+  const maxV = cats[0].revenue;
+  const el = document.getElementById('cat-bars');
+  cats.forEach((c,i)=>{
+    const shortName = c.category.replace(' (group ','<span style="color:var(--muted)"> (').replace(')',')</span>');
+    el.innerHTML += `<div class="bar-item">
+      <div class="bar-name" title="${c.category}">${c.category.split('(')[0].trim()}</div>
+      <div class="bar-track"><div class="bar-fill" style="width:${(c.revenue/maxV*100).toFixed(1)}%;background:${COLORS[i%COLORS.length]};opacity:${1-i*0.05}"></div></div>
+      <div class="bar-val">${euro(c.revenue)}</div></div>`;
+  });
+})();
+
+// ---- PROMO ----
+(function(){
+  const p = D.promotions;
+  const keys = Object.keys(p);
+  new Chart(document.getElementById('promoChart'),{
+    type:'bar',
+    data:{labels:keys,datasets:[{data:keys.map(k=>p[k]),backgroundColor:['#d4922a','#2a6dd4','#1a9e5c'],borderRadius:4,borderSkipped:false}]},
+    options:{responsive:true,maintainAspectRatio:false,indexAxis:'y',plugins:{legend:{display:false}},scales:{x:{grid:{color:GC}},y:{grid:{display:false}}}}
+  });
+})();
+
+// ---- BRANCH TABLE ----
+(function(){
+  const bs = D.branch_stats.sort((a,b)=>b.revenue-a.revenue);
+  const tbl = document.getElementById('branch-table');
+  tbl.innerHTML = `<thead><tr><th>Filiale</th><th>Prenotazioni</th><th>Revenue</th><th>Ancillaries</th><th>Anc/Rev</th><th>Gg Noleggio</th></tr></thead>`;
+  const tbody = document.createElement('tbody');
+  bs.forEach(b=>{
+    const ratio = b.anc_rev;
+    const badgeClass = ratio >= 25 ? 'badge-green' : ratio >= 20 ? 'badge-yellow' : 'badge-red';
+    tbody.innerHTML += `<tr>
+      <td>${b.branch}</td>
+      <td>${b.bookings}</td>
+      <td>${euro(b.revenue)}</td>
+      <td>${euro(b.anc_total)}</td>
+      <td><span class="badge ${badgeClass}">${pct(ratio)}</span></td>
+      <td>${b.rental_days}</td>
+    </tr>`;
+  });
+  tbl.appendChild(tbody);
+})();
+
+// ---- PROVIDER CHART ----
+(function(){
+  const fp = D.fleet_by_provider;
+  const keys = Object.keys(fp);
+  new Chart(document.getElementById('providerChart'),{
+    type:'doughnut',
+    data:{labels:keys,datasets:[{data:keys.map(k=>fp[k]),backgroundColor:['#d4422a','#2a6dd4','#d4922a'],borderWidth:0,hoverOffset:4}]},
+    options:{responsive:true,maintainAspectRatio:false,cutout:'60%',
+      plugins:{legend:{display:true,position:'bottom',labels:{boxWidth:10,padding:10}},tooltip:{callbacks:{label:ctx=>ctx.label+': '+ctx.raw+' veicoli'}}}}
+  });
+})();
+
+// ---- MAINTENANCE CHART ----
+(function(){
+  const mt = D.maintenance_by_type;
+  const keys = Object.keys(mt);
+  new Chart(document.getElementById('maintChart'),{
+    type:'bar',
+    data:{labels:keys,datasets:[{data:keys.map(k=>mt[k]),backgroundColor:['#d4922a','#8a4ad4','#2a6dd4','#1a9e5c','#d4422a'],borderRadius:4,borderSkipped:false}]},
+    options:{responsive:true,maintainAspectRatio:false,indexAxis:'y',
+      plugins:{legend:{display:false}},
+      scales:{x:{grid:{color:GC},ticks:{stepSize:1}},y:{grid:{display:false}}}}
+  });
+})();
+
+// ---- TOP CARS TABLE ----
+(function(){
+  const tc = D.top_cars;
+  const tbl = document.getElementById('top-cars-table');
+  tbl.innerHTML=`<thead><tr><th>#</th><th>Targa</th><th>Categoria</th><th>Filiale</th><th>Provider</th><th>Revenue</th><th>Prenotazioni</th><th>Gg Noleggio</th></tr></thead>`;
+  const tbody = document.createElement('tbody');
+  tc.forEach((c,i)=>{
+    tbody.innerHTML += `<tr>
+      <td style="color:var(--muted)">${i+1}</td>
+      <td><strong>${c.plate}</strong></td>
+      <td>${(c.category||'—').split('(')[0].trim()}</td>
+      <td>${c.branch||'—'}</td>
+      <td><span class="badge ${c.provider==='Vivarent'?'badge-blue':'badge-yellow'}">${c.provider||'—'}</span></td>
+      <td><strong>${euro(c.revenue)}</strong></td>
+      <td>${c.bookings}</td>
+      <td>${c.days}</td>
+    </tr>`;
+  });
+  tbl.appendChild(tbody);
+})();
+
+// ---- INCIDENT TYPE CHART ----
+(function(){
+  const it = D.incidents_by_type;
+  const keys = Object.keys(it);
+  new Chart(document.getElementById('incTypeChart'),{
+    type:'bar',
+    data:{labels:keys,datasets:[{data:keys.map(k=>it[k]),backgroundColor:['#d4422a','#d4922a'],borderRadius:6,borderSkipped:false}]},
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>euro(ctx.raw)}}},
+      scales:{x:{grid:{display:false}},y:{grid:{color:GC},ticks:{callback:v=>'€'+v}}}}
+  });
+})();
+
+// ---- INCIDENT TABLE ----
+(function(){
+  const inc = D.incidents;
+  const tbl = document.getElementById('inc-table');
+  tbl.innerHTML=`<thead><tr><th>Targa</th><th>Tipo</th><th>Status</th><th>Total Cost</th><th>Total Price</th></tr></thead>`;
+  const tbody = document.createElement('tbody');
+  inc.forEach(i=>{
+    tbody.innerHTML += `<tr>
+      <td><strong>${i.car}</strong></td>
+      <td>${i.type}</td>
+      <td><span class="badge badge-green">${i.status}</span></td>
+      <td>${euro(i.total_cost)}</td>
+      <td><strong>${euro(i.total_price)}</strong></td>
+    </tr>`;
+  });
+  tbl.appendChild(tbody);
+})();
+</script>
+</body>
+</html>
